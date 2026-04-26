@@ -3,12 +3,12 @@
 Function Get-DesktopPC
 {
  $isDesktop = $true
- if(Get-WmiObject -Class win32_systemenclosure | Where-Object { $_.chassistypes -eq 9 -or $_.chassistypes -eq 10 -or $_.chassistypes -eq 14})
+ if(Get-CimInstance -ClassName Win32_SystemEnclosure | Where-Object { $_.chassistypes -eq 9 -or $_.chassistypes -eq 10 -or $_.chassistypes -eq 14})
    {
    Write-Warning "Computer is a laptop. Laptop dedicated GPU's that are partitioned and assigned to VM may not work with Parsec." 
    Write-Warning "Thunderbolt 3 or 4 dock based GPU's may work"
    $isDesktop = $false }
- if (Get-WmiObject -Class win32_battery)
+ if (Get-CimInstance -ClassName Win32_Battery)
    { $isDesktop = $false }
  $isDesktop
 }
@@ -46,10 +46,10 @@ Function Get-WSLEnabled {
 }
 
 Function Get-VMGpuPartitionAdapterFriendlyName {
-    $Devices = (Get-WmiObject -Class "Msvm_PartitionableGpu" -ComputerName $env:COMPUTERNAME -Namespace "ROOT\virtualization\v2").name
+    $Devices = (Get-CimInstance -ClassName "Msvm_PartitionableGpu" -Namespace "ROOT\virtualization\v2").name
     Foreach ($GPU in $Devices) {
         $GPUParse = $GPU.Split('#')[1]
-        Get-WmiObject Win32_PNPSignedDriver | where {($_.HardwareID -eq "PCI\$GPUParse")} | select DeviceName -ExpandProperty DeviceName
+        Get-CimInstance -ClassName Win32_PNPSignedDriver -Filter "HardwareID='PCI\\$GPUParse'" | Select-Object -ExpandProperty DeviceName
         }
 }
 
