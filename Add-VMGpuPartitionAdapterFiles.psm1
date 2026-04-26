@@ -1,4 +1,4 @@
-﻿Function Add-VMGpuPartitionAdapterFiles {
+Function Add-VMGpuPartitionAdapterFiles {
 param(
 [string]$hostname = $ENV:COMPUTERNAME,
 [string]$DriveLetter,
@@ -10,11 +10,11 @@ If (!($DriveLetter -like "*:*")) {
     }
 
 If ($GPUName -eq "AUTO") {
-    $PartitionableGPUList = Get-WmiObject -Class "Msvm_PartitionableGpu" -ComputerName $env:COMPUTERNAME -Namespace "ROOT\virtualization\v2"
+    $PartitionableGPUList = Get-CimInstance -ClassName "Msvm_PartitionableGpu" -Namespace "ROOT\virtualization\v2"
     $DevicePathName = $PartitionableGPUList.Name | Select-Object -First 1
     $GPU = Get-PnpDevice | Where-Object {($_.DeviceID -like "*$($DevicePathName.Substring(8,16))*") -and ($_.Status -eq "OK")} | Select-Object -First 1
     $GPUName = $GPU.Friendlyname
-    $GPUServiceName = $GPU.Service 
+    $GPUServiceName = $GPU.Service
     }
 Else {
     $GPU = Get-PnpDevice | Where-Object {($_.Name -eq "$GPUName") -and ($_.Status -eq "OK")} | Select-Object -First 1
@@ -24,12 +24,14 @@ Else {
 
 Write-Host "INFO   : Finding and copying driver files for $GPUName to VM. This could take a while..."
 
-$Drivers = Get-WmiObject Win32_PNPSignedDriver | where {$_.DeviceName -eq "$GPUName"}
+$escapedGPUName = $GPUName -replace "'", "''"
+$Drivers = Get-CimInstance -ClassName Win32_PNPSignedDriver -Filter "DeviceName='$escapedGPUName'"
 
 New-Item -ItemType Directory -Path "$DriveLetter\windows\system32\HostDriverStore" -Force | Out-Null
 
-#copy directory associated with sys file 
-$servicePath = (Get-WmiObject Win32_SystemDriver | Where-Object {$_.Name -eq "$GPUServiceName"}).Pathname
+#copy directory associated with sys file
+$escapedServiceName = $GPUServiceName -replace "'", "''"
+$servicePath = (Get-CimInstance -ClassName Win32_SystemDriver -Filter "Name='$escapedServiceName'").Pathname
                 $ServiceDriverDir = $servicepath.split('\')[0..5] -join('\')
                 $ServicedriverDest = ("$driveletter" + "\" + $($servicepath.split('\')[1..5] -join('\'))).Replace("DriverStore","HostDriverStore")
                 if (!(Test-Path $ServicedriverDest)) {
@@ -41,17 +43,14 @@ $DriverFolders = @()
 foreach ($d in $drivers) {
 
     $DriverFiles = @()
-    $ModifiedDeviceID = $d.DeviceID -replace "\\", "\\"
-    $Antecedent = "\\" + $hostname + "\ROOT\cimv2:Win32_PNPSignedDriver.DeviceID=""$ModifiedDeviceID"""
-    $DriverFiles += Get-WmiObject Win32_PNPSignedDriverCIMDataFile | where {$_.Antecedent -eq $Antecedent}
+    $DriverFiles += Get-CimAssociatedInstance -InputObject $d -Association Win32_PNPSignedDriverCIMDataFile
     $DriverName = $d.DeviceName
     $DriverID = $d.DeviceID
     if ($DriverName -like "NVIDIA*") {
         New-Item -ItemType Directory -Path "$driveletter\Windows\System32\drivers\Nvidia Corporation\" -Force | Out-Null
         }
     foreach ($i in $DriverFiles) {
-            $path = $i.Dependent.Split("=")[1] -replace '\\\\', '\'
-            $path2 = $path.Substring(1,$path.Length-2)
+            $path2 = $i.Name
             $InfItem = Get-Item -Path $path2
             $Version = $InfItem.VersionInfo.FileVersion
             If ($path2 -like "c:\windows\system32\driverstore\*") {
@@ -68,7 +67,7 @@ foreach ($d in $drivers) {
                     New-Item -ItemType Directory -Path $Destination -Force | Out-Null
                     }
                 Copy-Item $path2 -Destination $Destination -Force
-                
+
             }
 
     }

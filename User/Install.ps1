@@ -12,7 +12,7 @@ Get-ChildItem -Path C:\ProgramData\Easy-GPU-P -Recurse | Unblock-File
 if (Test-Path HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\Parsec) 
     {}
     else {
-    (New-Object System.Net.WebClient).DownloadFile("https://builds.parsecgaming.com/package/parsec-windows.exe", "C:\Users\$env:USERNAME\Downloads\parsec-windows.exe")
+    Invoke-WebRequest -Uri "https://builds.parsecgaming.com/package/parsec-windows.exe" -OutFile "C:\Users\$env:USERNAME\Downloads\parsec-windows.exe"
     Start-Process "C:\Users\$env:USERNAME\Downloads\parsec-windows.exe" -ArgumentList "/silent", "/shared","/team_id=$team_id","/team_computer_key=$key" -wait
     While (!(Test-Path C:\ProgramData\Parsec\config.txt)){
         Start-Sleep -s 1

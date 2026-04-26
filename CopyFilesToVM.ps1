@@ -1,12 +1,12 @@
 ﻿$params = @{
     VMName = "GPUPV"
-    SourcePath = "C:\Users\james\Downloads\Win11_English_x64.iso"
+    SourcePath = "C:\Users\Public\Downloads\Win11_English_x64.iso"
     Edition    = 6
     VhdFormat  = "VHDX"
     DiskLayout = "UEFI"
-    SizeBytes  = 40GB
-    MemoryAmount = 8GB
-    CPUCores = 4
+    SizeBytes  = 80GB
+    MemoryAmount = 16GB
+    CPUCores = 8
     NetworkSwitch = "Default Switch"
     VHDPath = "C:\Users\Public\Documents\Hyper-V\Virtual Hard Disks\"
     UnattendPath = "$PSScriptRoot"+"\autounattend.xml"
@@ -54,7 +54,7 @@ Do {
             $DriveLetter
             }
         $DriveLetter = "$(Get-NewDriveLetter)" +  ":"
-        Get-WmiObject -Class Win32_volume | Where-Object {$_.Label -eq "CCCOMA_X64FRE_EN-US_DV9"} | Set-WmiInstance -Arguments @{DriveLetter="$driveletter"}
+        Get-CimInstance -ClassName Win32_Volume | Where-Object {$_.Label -like "CC*_X64FRE_*"} | Set-CimInstance -Property @{DriveLetter="$driveletter"}
         }
     Start-Sleep -s 1 
     $delay++
@@ -947,7 +947,7 @@ You can use the fields below to configure the VHD or VHDX that you want to creat
         function
         Get-WindowsBuildNumber
         {
-            $os = Get-WmiObject -Class Win32_OperatingSystem
+            $os = Get-CimInstance -ClassName Win32_OperatingSystem
             return [int]($os.BuildNumber)
         }
 
@@ -4315,13 +4315,14 @@ param(
 [decimal]$GPUResourceAllocationPercentage = 100
 )
     
-    $PartitionableGPUList = Get-WmiObject -Class "Msvm_PartitionableGpu" -ComputerName $env:COMPUTERNAME -Namespace "ROOT\virtualization\v2" 
+    $PartitionableGPUList = Get-CimInstance -ClassName "Msvm_PartitionableGpu" -Namespace "ROOT\virtualization\v2"
     if ($GPUName -eq "AUTO") {
-        $DevicePathName = $PartitionableGPUList.Name[0]
+        $DevicePathName = @($PartitionableGPUList.Name)[0]
         Add-VMGpuPartitionAdapter -VMName $VMName
         }
     else {
-        $DeviceID = ((Get-WmiObject Win32_PNPSignedDriver | where {($_.Devicename -eq "$GPUNAME")}).hardwareid).split('\')[1]
+        $escapedGPUNAME = $GPUNAME -replace "'", "''"
+        $DeviceID = ((Get-CimInstance -ClassName Win32_PNPSignedDriver -Filter "DeviceName='$escapedGPUNAME'").HardwareID).split('\')[1]
         $DevicePathName = ($PartitionableGPUList | Where-Object name -like "*$deviceid*").Name
         Add-VMGpuPartitionAdapter -VMName $VMName -InstancePath $DevicePathName
         }
